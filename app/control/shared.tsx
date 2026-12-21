@@ -6,7 +6,7 @@ import { errorText } from "../lib/errors";
 export type AdminCopy = (typeof copy)[Lang]["admin"];
 export type Permission = keyof AdminCopy["permissions"];
 export type Kind = keyof AdminCopy["kinds"];
-export type Actor = { id: string; name: string; owner: boolean; permissions: Permission[] };
+export type Actor = { id: string; name: string; owner: boolean; permissions: Permission[]; mailboxes_create?: boolean };
 export type AdminProps = { lang: Lang; t: AdminCopy; actor: Actor; socialOrigin: string };
 export function allowed(actor: Actor, permission: Permission) {
   return actor.owner || actor.permissions.includes(permission);

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@fontsource-variable/manrope";
 import "./theme.css";
 import "./social.css";
+import "./ui/glass.css";
 import { copy } from "./lib/locale";
 export const metadata: Metadata = {
   title: copy.ru.brand,

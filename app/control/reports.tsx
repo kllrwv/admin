@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState, type PointerEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { GlassSegments } from "../ui/glass";
 import { admin, allowed, Confirm, date, ErrorNotice, useAdminData, useOperation, type AdminProps, type Kind } from "./shared";
 type State = "pending" | "accepted" | "dismissed";
 type Report = { id: string; target: string; kind: Kind; part: number; reporter: string; author: string | null;
@@ -42,17 +43,18 @@ export function Reports({ t, lang, actor, socialOrigin }: AdminProps) {
   const asset = (part: number) => `/api/admin/reports/${item?.id}/media/${part}`;
   const profile = item?.author ? `${socialOrigin}/@${encodeURIComponent(item.author)}` : null;
   return <div className="control-report-area">
-    <div className="control-tabs control-report-filter">{(["pending","accepted","dismissed"] as const).map(value => <button key={value} type="button"
-      aria-pressed={value === state} onClick={() => {setState(value);setIndex(0);setOffset(0);select(null);}}>{t[value]}</button>)}</div>
+    <GlassSegments<State> className="control-report-filter" value={state} label={t.reports}
+      options={(["pending","accepted","dismissed"] as const).map(value => ({value,label:t[value]}))}
+      change={value => {setState(value);setIndex(0);setOffset(0);select(null);}} />
     <ErrorNotice error={list.error}/>
-    {list.value && list.value.length===0 && <div className="control-empty control-box">{t.noReports}</div>}
+    {list.value && list.value.length===0 && <div className="control-empty control-box"><Check size={30} aria-hidden="true"/><span>{t.noReports}</span></div>}
     {list.value && list.value.length>0 && <div className="control-columns control-report-layout">
       <section className="control-box control-rail">
         <header className="control-section-head"><h2>{t.reportQueue}</h2><span>{offset+1}–{offset+list.value.length}</span></header>
         <div className="control-list control-rail-list">
           {list.value.map((entry,position) => <button type="button" key={entry.id} aria-pressed={position===index} onClick={() => {
             setIndex(position);
-            if (window.matchMedia("(max-width: 760px)").matches) requestAnimationFrame(() => detail.current?.scrollIntoView({block:"start"}));
+            if (window.matchMedia("(max-width: 980px)").matches) requestAnimationFrame(() => detail.current?.scrollIntoView({block:"start"}));
           }}>
             <span><strong>{t.reasons[entry.reason]}</strong>
               <small>{t.kinds[entry.kind]}{entry.author && <> · @{entry.author}</>}</small>
@@ -95,7 +97,7 @@ export function Reports({ t, lang, actor, socialOrigin }: AdminProps) {
           <button type="button" className="control-approve" onClick={() => prepare("approve")}><Check size={17}/>{t.accept}<ArrowRight size={15}/></button>
         </div>}
       </div>
-      {selected && <Confirm title={selected === "approve" ? t.approveTitle : t.dismissTitle} t={t} danger={selected === "reject"}
+      {selected && <Confirm title={selected === "approve" ? t.approveTitle : t.dismissTitle} t={t} danger={selected === "reject" || remove}
         cancel={() => select(null)} disabled={operation.busy} error={operation.error} confirm={() => void operation.run(
           () => admin(`reports/${item.id}/review`,{accept:selected === "approve",remove,note}),
           () => {select(null);setIndex(0);list.reload();}

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Gauge, ListChecks, ScrollText, ShieldCheck, Users } from "lucide-react";
+import { ArrowUpRight, Gauge, ListChecks, ScrollText, ShieldCheck, UserRound, Users } from "lucide-react";
+import { GlassSegments } from "../ui/glass";
+import { GlassLens } from "../ui/liquid-glass/glass-lens";
 import { copy, storedLanguage, type Lang } from "../lib/locale";
 import { Accounts, Roles } from "./accounts";
 import { Reports } from "./reports";
@@ -20,6 +22,7 @@ export function Administration({ socialOrigin }: { socialOrigin: string }) {
   const [actor, setActor] = useState<Actor | null | undefined>(undefined);
   const [section, setSection] = useState<Section>("reports");
   const request = useRef<Promise<Actor> | null>(null);
+  const workspace = useRef<HTMLElement>(null);
   const t = copy[lang].admin;
   useEffect(() => {
     setLang(storedLanguage());
@@ -42,13 +45,12 @@ export function Administration({ socialOrigin }: { socialOrigin: string }) {
     document.documentElement.lang = lang;
     document.title = `${t.title} · killerwave`;
   }, [lang, t.title]);
-  const languages = <div className="control-language">{(["ru", "en"] as const).map(value =>
-    <button type="button" key={value} aria-pressed={value === lang} onClick={() => {
-      setLang(value);
-      localStorage.setItem("killerwave.lang", value);
-    }}>{value === "ru" ? copy.ru.ruLabel : copy.en.enLabel}</button>)}</div>;
+  const languages = <GlassSegments<Lang> className="language control-language" label={copy[lang].language} value={lang} change={value => {
+    setLang(value);
+    localStorage.setItem("killerwave.lang", value);
+  }} options={[{ value:"ru", label:copy.ru.ruLabel,lang:"ru" },{ value:"en",label:copy.en.enLabel,lang:"en" }]} />;
   if (!actor) return <main className="control control-entry">
-    <header><img src="/logo.svg" width={28} height={28} alt="" />{t.title}</header>
+    <header className="control-brand"><img src="/logo.svg" width={32} height={32} alt="" /><div><strong>{copy[lang].feedBrand}</strong><small>{t.title}</small></div></header>
     <section className="control-box">
       {actor === undefined ? <p role="status">{copy[lang].loading}</p> : <>
         <p>{t.signInHint}</p>
@@ -62,29 +64,33 @@ export function Administration({ socialOrigin }: { socialOrigin: string }) {
   const props = { lang, actor, t, socialOrigin };
   function navigate(next: Section) {
     setSection(next);
+    workspace.current?.scrollTo({top:0});
     const url = new URL(window.location.href);
     url.searchParams.set("section", next);
     history.replaceState(null, "", url);
   }
   return <main className="control control-shell">
-    <header className="control-top">
-      <div className="control-top-inner">
-        <div className="control-brand"><img src="/logo.svg" width={23} height={23} alt="" /><span>{t.title}</span></div>
-        <div className="control-utilities">
-          <span className="control-actor">@{actor.name}</span>{languages}
-          <a href={socialOrigin} className="control-social-link" aria-label={t.back} title={t.back}>
-            <ArrowUpRight size={16} aria-hidden="true" /><span>{t.back}</span>
-          </a>
-        </div>
-        <nav aria-label={t.title} className="control-navigation">{visible.map(item => {
+    <aside className="control-top">
+      <div className="control-brand"><img src="/logo.svg" width={32} height={32} alt="" /><div><strong>{copy[lang].feedBrand}</strong><small>{t.title}</small></div></div>
+      <nav aria-label={t.title} className="control-navigation kw-segments" data-glass-host="">
+        {visible.length > 1 && <GlassLens value={active ?? null} />}
+        {visible.map(item => {
           const Icon = sections[item].icon;
-          return <button type="button" key={item} aria-current={item === active ? "page" : undefined} onClick={() => navigate(item)}>
-            <Icon size={16} aria-hidden="true" />{t[item]}
+          return <button type="button" key={item} data-glass-option="" aria-current={item === active ? "page" : undefined} onClick={() => navigate(item)}>
+            {item === active && <span className="kw-segment-highlight" data-glass-highlight="" aria-hidden="true" />}
+            <Icon size={20} aria-hidden="true" /><span className="kw-segment-label">{t[item]}</span>
           </button>;
-        })}</nav>
+        })}
+      </nav>
+      <div className="control-utilities">
+        <div className="control-actor"><span className="control-avatar-fallback"><UserRound size={18} aria-hidden="true" /></span><span>@{actor.name}</span></div>
+        {languages}
+        <a href={socialOrigin} className="control-social-link" aria-label={t.back} title={t.back}>
+          <ArrowUpRight size={18} aria-hidden="true" /><span>{t.back}</span>
+        </a>
       </div>
-    </header>
-    <section className="control-workspace">
+    </aside>
+    <section className="control-workspace" ref={workspace}>
       <header className="control-heading"><h1>{active ? t[active] : t.title}</h1></header>
       {active === "reports" && <Reports {...props} />}
       {active === "accounts" && <Accounts {...props} />}

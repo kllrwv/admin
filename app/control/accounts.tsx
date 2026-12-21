@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { ChevronRight, Search, UserPlus, UserRound } from "lucide-react";
 import { Verified } from "../ui/verified";
 import { AliasEditor } from "./aliases";
+import { MailboxEditor } from "./mailboxes";
 import { admin, allowed, Confirm, date, ErrorNotice, submit, useAdminData, useOperation,
   type AdminProps, type Permission } from "./shared";
 type Person = {
@@ -49,9 +50,9 @@ export function Accounts(props: AdminProps) {
           setCreating(false);
           setCreated("");
           select(person);
-          if (window.matchMedia("(max-width: 760px)").matches) requestAnimationFrame(() => editor.current?.scrollIntoView({block:"start"}));
+          if (window.matchMedia("(max-width: 980px)").matches) requestAnimationFrame(() => editor.current?.scrollIntoView({block:"start"}));
         }}>
-        <UserRound size={18} /><span><strong>{person.name ?? person.id}{person.verified && <Verified lang={lang} size={15} />}</strong>
+        <span className="control-list-avatar">{canRead && person.avatar ? <img src={`/api/admin/accounts/${person.id}/avatar`} alt="" loading="lazy"/> : <UserRound size={18} aria-hidden="true"/>}</span><span><strong>{person.name ?? person.id}{person.verified && <Verified lang={lang} size={15} />}</strong>
           {person.username && <small>@{person.username}</small>}
           {person.review_account && <small>{t.reviewAccount}</small>}
           {person.deleted && <small className="control-error">{t.deletedAccount}</small>}</span>
@@ -120,11 +121,12 @@ function AccountEditor({ account, reload, ...props }: AdminProps & { account: Ac
   const { t, lang, actor } = props;
   const operation = useOperation(lang);
   const path = `accounts/${account.id}`;
-  const [tab,setTab] = useState<"profileTab" | "securityTab" | "sessionsTab" | "aliasesTitle">("profileTab");
+  const [tab,setTab] = useState<"profileTab" | "securityTab" | "sessionsTab" | "aliasesTitle" | "mailboxesTitle">("profileTab");
   const [pending, setPending] = useState<{ label: string; run: () => Promise<unknown>; irreversible?: boolean } | null>(null);
   const can = (permission: Permission) => allowed(actor, permission) &&
     (!account.owner || actor.id === account.id) && (account.permissions?.every(perm => allowed(actor, perm)) ?? true);
   const update = (data: object) => admin(path, data);
+  const canCreateMailboxes = !!actor.mailboxes_create && !account.deleted && !account.review_account && !!account.username;
   const canEditAliases = !account.deleted && !!account.username && can("accounts.aliases.write");
   const request = (label: string, data: object, irreversible?: boolean) => {
     operation.reset();
@@ -153,11 +155,12 @@ function AccountEditor({ account, reload, ...props }: AdminProps & { account: Ac
       </div>
     </div>
     <div className="control-tabs control-editor-tabs">
-      {(["profileTab","aliasesTitle","securityTab","sessionsTab"] as const).filter(key =>
-        (key !== "sessionsTab" || account.sessions != null) && (key !== "aliasesTitle" || canEditAliases)).map(key =>
+      {(["profileTab","aliasesTitle","securityTab","sessionsTab","mailboxesTitle"] as const).filter(key =>
+        (key !== "mailboxesTitle" || canCreateMailboxes) && (key !== "sessionsTab" || account.sessions != null) && (key !== "aliasesTitle" || canEditAliases)).map(key =>
         <button type="button" key={key} aria-pressed={tab===key} onClick={() => {operation.reset();setTab(key);}}>{t[key]}</button>)}
     </div>
     {tab === "aliasesTitle" && canEditAliases && account.username && <AliasEditor id={account.id} username={account.username} {...props} refresh={reload} />}
+    {tab === "mailboxesTitle" && canCreateMailboxes && account.username && <MailboxEditor {...props} id={account.id} username={account.username} />}
     {!pending && <ErrorNotice error={operation.error} />}
     <section className="control-stack" hidden={tab!=="profileTab"} aria-label={t.profileTab}>
     <dl className="control-facts">
@@ -259,7 +262,7 @@ export function Roles({ lang, t, actor }: AdminProps) {
   ];
   return <div className="control-columns">
     <section className="control-box"><ErrorNotice error={roles.error}/><div className="control-list">
-      {roles.value?.map(role => <button type="button" key={role.id} disabled={!editable || role.owner || actor.id === role.id ||
+      {roles.value?.map(role => <button type="button" key={role.id} aria-pressed={target === role.id} disabled={!editable || role.owner || actor.id === role.id ||
         role.permissions.some(permission => !allowed(actor,permission))} onClick={() => { setTarget(role.id); setPermissions(role.permissions); }}>
         <span><strong>{role.name ?? role.id}</strong><small>{role.owner ? t.owner : role.username && `@${role.username}`}</small></span>
         <span>{role.permissions.length}</span></button>)}

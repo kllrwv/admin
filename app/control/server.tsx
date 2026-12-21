@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { admin, allowed, Confirm, date, ErrorNotice, submit, useAdminData, useOperation, type AdminProps } from "./shared";
 type Entry = { id: string; actor: string; action: string; target: string | null; details: Record<string, unknown>;
   at: number; undone: boolean; delivered: boolean; can_undo: boolean };
@@ -17,8 +18,8 @@ export function Audit({ actor, lang, t }: AdminProps) {
           {Object.keys(item.details).length>0 && <small>{Object.entries(item.details).map(([key,value]) =>
             `${t.auditDetails[key as keyof typeof t.auditDetails] ?? key} · ${String(value)}`).join(" · ")}</small>}
           {item.delivered && <small>{t.issued}</small>}</td>
-        <td>@{item.actor}</td><td><time>{date(lang,item.at)}</time></td>
-        <td>{item.target ? <code title={item.target}>{item.target}</code> : "—"}</td>
+        <td data-label={t.actor}>@{item.actor}</td><td data-label={t.eventTime}><time>{date(lang,item.at)}</time></td>
+        <td data-label={t.target}>{item.target ? <code title={item.target}>{item.target}</code> : "—"}</td>
         <td>{item.undone ? <span className="control-chip">{t.undone}</span>
           : item.can_undo && allowed(actor,"audit.undo") && <button type="button" onClick={() => {operation.reset();setEntry(item);}}>{t.undo}</button>}</td>
       </tr>)}</tbody>
@@ -49,24 +50,26 @@ export function Server({ actor, t, lang }: AdminProps) {
   const formatter = useMemo(() => new Intl.DisplayNames([lang],{type:"region"}),[lang]);
   const number = new Intl.NumberFormat(lang);
   const server = data.value;
+  const countryTotal = Object.values(server?.countries ?? {}).reduce((sum,value) => sum + value,0);
   const names = t.serviceLabels as Record<string,string>;
   const metric = (value: number) => `${number.format(Math.floor(value/3600))} ${t.hours} ${number.format(Math.floor(value/60)%60)} ${t.minutes}`;
-  return <div className="control-stack">
-    <div><button type="button" onClick={data.reload}>{t.refresh}</button></div>
+  return <div className="control-stack control-server">
+    <div className="control-server-tools"><button type="button" onClick={data.reload}><RefreshCw size={17} aria-hidden="true"/>{t.refresh}</button></div>
     <ErrorNotice error={data.error}/>
     {server?.accounts && server.s3 && <section className="control-box control-metrics"><dl className="control-facts">
       <div><dt>{t.total}</dt><dd>{number.format(server.accounts.total)}</dd></div>
-      <div><dt>{t.online}</dt><dd>{number.format(server.accounts.online)}</dd></div>
+      <div className="control-live-metric"><dt>{t.online}</dt><dd>{number.format(server.accounts.online)}</dd></div>
       <div><dt>{t.deleted}</dt><dd>{number.format(server.accounts.deleted)}</dd></div>
       <div><dt>{t.s3}</dt><dd>{server.s3_configured ? `${number.format(server.s3.bytes)} ${t.bytes}` : t.notConfigured}</dd></div>
       <div><dt>{t.storageMeasured}</dt><dd>{server.s3.measured} / {server.s3.objects}</dd></div>
       {!server.audit_configured && <div><dt>{t.audit}</dt><dd>{t.missingAudit}</dd></div>}
     </dl></section>}
-    {server?.countries && <section className="control-box"><h2>{t.countries}</h2><dl className="control-facts">
+    {server?.countries && <section className="control-box control-stack control-countries"><h2>{t.countries}</h2><dl className="control-country-list">
       {Object.entries(server.countries).sort((a,b) => b[1]-a[1]).map(([id,value]) =>
-        <div key={id}><dt>{id === "unknown" ? t.unknown : formatter.of(id)?.toLowerCase() ?? id.toLowerCase()}</dt><dd>{number.format(value)}</dd></div>)}
+        <div key={id}><dt>{id === "unknown" ? t.unknown : formatter.of(id)?.toLowerCase() ?? id.toLowerCase()}</dt><dd>{number.format(value)}</dd>
+          <span className="control-country-track" aria-hidden="true"><span style={{width:`${countryTotal ? value / countryTotal * 100 : 0}%`}}/></span></div>)}
     </dl></section>}
-    {server && <section className="control-box control-stack"><h2>{t.services}</h2>
+    {server && <section className="control-box control-stack control-services"><h2>{t.services}</h2>
       {!server.managed && <p>{t.missingAgent}</p>}
       {server.host && <dl className="control-facts">
         <div><dt>{t.uptime}</dt><dd>{metric(server.host.uptime)}</dd></div>
