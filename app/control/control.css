@@ -290,3 +290,12 @@
   .control button,.control-button,.control-report { transition:none; }
   .control-confirm[open] { animation:none; }
 }
+.control-room { overflow-wrap:anywhere }
+.control-room .control-list-avatar { width:54px; height:54px; border-radius:36% }
+.control-room .control-list-avatar img { border-radius:inherit }
+.control-room small svg { vertical-align:-2px }
+.control-room .control-row>a { min-width:0; flex:1 }
+.control-room .control-row:last-child { border-bottom:0 }
+@media(max-width:420px) {
+  .control .control-navigation button .kw-segment-label { font-size:9px; letter-spacing:-.04em }
+}

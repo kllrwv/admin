@@ -13,7 +13,7 @@ type Person = {
 type Device = { id: string; device: string | null; seen: number; expires: number };
 type Account = Person & {
   bio: string; created: number; last_seen: number | null; banner: boolean; avatar_hidden: boolean; banner_hidden: boolean; totp: boolean;
-  email?: string | null; phone?: string | null; phone_tail?: string | null; telegram?: string | null; sessions?: Device[];
+  email?: string | null; phone?: string | null; phone_tail?: string | null; phone_linked?: boolean; telegram?: string | null; sessions?: Device[];
   followers: number; following: number; posts: number; comments: number;
   theme: string; wall_access: string; like_access: string; message_access: string; show_online: boolean;
   notice_preferences: Record<string, boolean>; owner?: boolean; permissions?: Permission[];
@@ -210,7 +210,7 @@ function AccountEditor({ account, reload, ...props }: AdminProps & { account: Ac
     <dl className="control-facts">
       {account.email !== undefined && <>
         <div><dt>{t.email}</dt><dd>{account.email ?? t.contactNotLinked}</dd></div>
-        <div><dt>{t.phone}</dt><dd>{account.phone ?? (account.phone_tail ? `•••• ${account.phone_tail}` : account.review_account ? t.contactNotLinked : t.unknown)}</dd></div>
+        <div><dt>{t.phone}</dt><dd>{account.phone ?? (account.phone_tail ? `•••• ${account.phone_tail}` : account.phone_linked === false ? t.contactNotLinked : t.unknown)}</dd></div>
         <div><dt>{t.telegram}</dt><dd>{account.telegram ?? t.contactNotLinked}</dd></div>
       </>}
       <div><dt>{t.totp}</dt><dd>{account.totp ? t.yes : t.no}</dd></div>
@@ -256,6 +256,7 @@ export function Roles({ lang, t, actor }: AdminProps) {
   const options = (Object.keys(t.permissions) as Permission[]).filter(permission => allowed(actor,permission));
   const groups = [
     { title:t.accounts, prefixes:["accounts"] },
+    { title:t.chats, prefixes:["chats"] },
     { title:t.reports, prefixes:["content","reports"] },
     { title:t.rolesTab, prefixes:["admins","audit"] },
     { title:t.server, prefixes:["ops"] },

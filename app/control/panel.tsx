@@ -1,16 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Gauge, ListChecks, ScrollText, ShieldCheck, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Gauge, MessagesSquare, ListChecks, ScrollText, ShieldCheck, UserRound, Users } from "lucide-react";
 import { GlassSegments } from "../ui/glass";
 import { GlassLens } from "../ui/liquid-glass/glass-lens";
 import { copy, storedLanguage, type Lang } from "../lib/locale";
 import { Accounts, Roles } from "./accounts";
+import { ChatPanel } from "./chats";
 import { Reports } from "./reports";
 import { Audit, Server } from "./server";
 import { admin, allowed, type Actor, type Permission } from "./shared";
 import "./control.css";
 const sections = {
   reports: { icon: ListChecks, permits: ["reports.review"] },
+  chats: { icon: MessagesSquare, permits: ["chats.read","chats.review","chats.manage","chats.aliases","chats.badge"] },
   accounts: { icon: Users, permits: ["accounts.read", "accounts.review.create", "accounts.aliases.write"] },
   roles: { icon: ShieldCheck, permits: ["admins.read", "admins.grant"] },
   server: { icon: Gauge, permits: ["ops.read", "ops.restart", "ops.env.write"] },
@@ -93,6 +95,7 @@ export function Administration({ socialOrigin }: { socialOrigin: string }) {
     <section className="control-workspace" ref={workspace}>
       <header className="control-heading"><h1>{active ? t[active] : t.title}</h1></header>
       {active === "reports" && <Reports {...props} />}
+      {active === "chats" && <ChatPanel {...props} />}
       {active === "accounts" && <Accounts {...props} />}
       {active === "roles" && <Roles {...props} />}
       {active === "audit" && <Audit {...props} />}

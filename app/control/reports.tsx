@@ -1,19 +1,21 @@
 "use client";
 import { useRef, useState, type PointerEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { copy } from "../lib/locale";
 import { GlassSegments } from "../ui/glass";
 import { admin, allowed, Confirm, date, ErrorNotice, useAdminData, useOperation, type AdminProps, type Kind } from "./shared";
 type State = "pending" | "accepted" | "dismissed";
-type Report = { id: string; target: string; kind: Kind; part: number; reporter: string; author: string | null;
+type Report = { room_id?:string; room_name?:string; slug?:string; sent?:number; edited?:boolean; post?:string; id: string; target: string; kind: Kind; part: number; reporter: string; author: string | null;
   reason: keyof AdminProps["t"]["reasons"]; description: string; body: string | null; created: number; target_deleted: boolean; note: string;
   media: { part: number; kind: "image" | "audio" | "video"; title: string }[]; poll: { question: string; options: string[] } | null;
   legacy_image: boolean; avatar: boolean; banner: boolean };
-export function Reports({ t, lang, actor, socialOrigin }: AdminProps) {
+export function Reports({ t, lang, actor, socialOrigin, chats = false, openRoom }: AdminProps & {chats?:boolean;openRoom?:(id:string)=>void}) {
   const [state, setState] = useState<State>("pending");
   const [index, setIndex] = useState(0);
   const [offset, setOffset] = useState(0);
-  const list = useAdminData<Report[]>(`reports?state=${state}&offset=${offset}`, lang);
+  const list = useAdminData<Report[]>(`reports?chats=${chats}&state=${state}&offset=${offset}`, lang);
   const item = list.value?.[index];
+  const room=item?.kind==="group"?item.target:item?.room_id;
   const operation = useOperation(lang);
   const [selected, select] = useState<"approve" | "reject" | null>(null);
   const [note, setNote] = useState("");
@@ -21,9 +23,10 @@ export function Reports({ t, lang, actor, socialOrigin }: AdminProps) {
   const [x, setX] = useState(0);
   const drag = useRef<{ start: number; id: number } | null>(null);
   const detail = useRef<HTMLDivElement>(null);
-  const canRemove = item != null && !item.target_deleted && allowed(actor, item.kind === "account" ? "accounts.lifecycle" : "content.moderate");
+  const canRemove = item != null && !item.target_deleted && item.kind !== "direct_chat" && allowed(actor,
+    item.kind === "account" ? "accounts.lifecycle" : item.kind==="group" ? "chats.manage" : chats ? "chats.moderate" : "content.moderate");
   function prepare(choice: "approve" | "reject") {
-    operation.reset(); setNote(""); setRemove(choice === "approve" && canRemove); select(choice);
+    operation.reset(); setNote(""); setRemove(choice === "approve" && canRemove && item?.kind!=="group"); select(choice);
   }
   function down(event: PointerEvent<HTMLElement>) {
     if (state !== "pending" || selected || event.button !== 0 || !(event.target instanceof Element)
@@ -47,7 +50,7 @@ export function Reports({ t, lang, actor, socialOrigin }: AdminProps) {
       options={(["pending","accepted","dismissed"] as const).map(value => ({value,label:t[value]}))}
       change={value => {setState(value);setIndex(0);setOffset(0);select(null);}} />
     <ErrorNotice error={list.error}/>
-    {list.value && list.value.length===0 && <div className="control-empty control-box"><Check size={30} aria-hidden="true"/><span>{t.noReports}</span></div>}
+    {list.value && list.value.length===0 && <div className="control-empty control-box">{offset>0&&<button onClick={()=>setOffset(offset-25)}>{t.previous}</button>}<Check size={30} aria-hidden="true"/><span>{t.noReports}</span></div>}
     {list.value && list.value.length>0 && <div className="control-columns control-report-layout">
       <section className="control-box control-rail">
         <header className="control-section-head"><h2>{t.reportQueue}</h2><span>{offset+1}–{offset+list.value.length}</span></header>
@@ -79,6 +82,11 @@ export function Reports({ t, lang, actor, socialOrigin }: AdminProps) {
             <h3>{t.reportedContent}</h3>
             <div className="control-row">{profile && <a href={profile} target="_blank" rel="noreferrer">@{item.author}</a>}
               {item.target_deleted && <span className="control-error">{t.deleted}</span>}</div>
+            {item.room_name && <div className="control-row"><strong>{item.room_name}</strong>{room&&openRoom&&<button type="button" onClick={()=>openRoom(room)}>{t.openGroup}<ArrowRight size={14}/></button>}</div>}
+            {item.slug && <small>/group/{item.slug}</small>}
+            {item.sent && <small>{date(lang,item.sent)}{item.edited && " · "+copy[lang].chat.edited}</small>}
+            {item.post && <small>{t.sharedPost} · {item.post}</small>}
+            {item.kind==="direct_chat" && <p>{t.directContext}</p>}
             {item.body && <p className="control-content">{item.body}</p>}
             {item.avatar && <img src={asset(-1)} alt={t.avatar} loading="lazy"/>}
             {item.banner && <img src={asset(-2)} alt={t.banner} loading="lazy"/>}
@@ -100,11 +108,12 @@ export function Reports({ t, lang, actor, socialOrigin }: AdminProps) {
       {selected && <Confirm title={selected === "approve" ? t.approveTitle : t.dismissTitle} t={t} danger={selected === "reject" || remove}
         cancel={() => select(null)} disabled={operation.busy} error={operation.error} confirm={() => void operation.run(
           () => admin(`reports/${item.id}/review`,{accept:selected === "approve",remove,note}),
-          () => {select(null);setIndex(0);list.reload();}
+          () => {select(null);setIndex(0);if(list.value?.length===1 && offset>0)setOffset(offset-25);list.reload();}
         )}>
         <label>{t.noteOptional}<textarea maxLength={1000} value={note} onChange={event => setNote(event.target.value)}/></label>
         {selected === "approve" && canRemove && <label className="control-check"><input type="checkbox" checked={remove}
-          onChange={event => setRemove(event.target.checked)}/>{t.removeTarget}</label>}
+          onChange={event => setRemove(event.target.checked)}/>{item.kind==="group"?copy[lang].groups.delete:t.removeTarget}</label>}
+        {remove && item.kind==="group"&&<p>{t.chatRemoval}</p>}
       </Confirm>}
     </>}
       </div>
